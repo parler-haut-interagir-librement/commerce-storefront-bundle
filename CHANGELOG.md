@@ -6,6 +6,27 @@ All notable changes to `phil/commerce-storefront-bundle` will be documented in t
 
 Updates should follow the [Keep a CHANGELOG](https://keepachangelog.com/) principles.
 
+## 0.2.0-alpha - 2026-12-22
+
+### Changed
+
+- **Break.** The orders of an account are read in one query, for display only: the page read each order apart. The
+  port `CustomerOrders` gives them by `ordersOf()`, which replaces `numbersOf()`; an application with its own adapter
+  returns the orders instead of their numbers.
+- A test holds the list of the products and the orders of an account to their number of queries, so that no query is
+  added for each row. The development requirements take `phil/dev-tools`, whose `QueryBudget` counts them.
+
+### Fixed
+
+- The body of the email that carries the claim link is translated: it showed the translation keys
+  `storefront.claim.email.body` and `storefront.claim.email.ignore` in place of the text, in every locale.
+
+### Security
+
+- Requires `twig/twig` 3.32.1: the security release of Twig of 2026-12-21 fixes the advisories on the earlier versions,
+  which are no longer accepted. The advisories fixed: `CVE-2026-156287` (high), `CVE-2026-156288`, `CVE-2026-156285` and
+  `CVE-2026-156286`.
+
 ## 0.1.0-alpha - 2026-12-18
 
 ### Added
@@ -54,4 +75,3 @@ Updates should follow the [Keep a CHANGELOG](https://keepachangelog.com/) princi
 - Requires `phil/ddd` 0.1 and `phil/ddd-bundle` 0.5: the domain errors, identifiers and events of the bundle come
   from `Phil\Ddd\…` (`DomainError`, `InvalidValue`…) instead of `Phil\DddBundle\Domain\…`, with no alias. An
   application that catches them by their former names changes its `use`.
-

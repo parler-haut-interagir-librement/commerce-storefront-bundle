@@ -44,7 +44,7 @@
         "symfony/ux-live-component": "^3.9.1",
         "symfony/ux-twig-component": "^3.9.1",
         "twig/intl-extra": "^3.31",
-        "twig/twig": "^3.31.1"
+        "twig/twig": "^3.32.1"
     },
     "require-dev": {
         "doctrine/dbal": "^4.6",
@@ -52,6 +52,7 @@
         "doctrine/persistence": "^4.2",
         "phil/access-links": "^0.2@dev",
         "phil/commerce-logistics-bundle": "^0.6@dev",
+        "phil/dev-tools": "^0.9@alpha",
         "phil/url": "^0.2@dev || ^0.3@dev",
         "php-webdriver/webdriver": "^1.16",
         "phpunit/phpunit": "^13.4",
@@ -100,7 +101,7 @@
     },
     "extra": {
         "branch-alias": {
-            "dev-main": "0.1.x-dev"
+            "dev-main": "0.2.x-dev"
         }
     }
 }

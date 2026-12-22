@@ -1,4 +1,4 @@
-<!-- phil-dev source-sha256=86d1187c861da9c830e567c61508d59f5fe3f888c795c7a6da907b70600d4ff2 -->
+<!-- phil-dev source-sha256=32916afcd9881afd9df5911b808a2c838628d743302e66168583d8614eccbbb9 -->
 # Journal des modifications
 
 [English](CHANGELOG.md)
@@ -6,6 +6,28 @@
 Tous les changements notables de `phil/commerce-storefront-bundle` seront consignés dans ce fichier.
 
 Les mises à jour devraient suivre les principes de [Keep a CHANGELOG](https://keepachangelog.com/).
+
+## 0.2.0-alpha - 2026-12-22
+
+### Modifié
+
+- **Rupture.** Les commandes d'un compte sont lues en une requête, pour l'affichage seulement : la page lisait chaque
+  commande à part. Le port `CustomerOrders` les donne par `ordersOf()`, qui remplace `numbersOf()` ; une application
+  qui a son propre adaptateur rend les commandes au lieu de leurs numéros.
+- Un test tient la liste des produits et les commandes d'un compte à leur nombre de requêtes, afin qu'aucune requête
+  ne s'ajoute pour chaque ligne. Les dépendances de développement prennent `phil/dev-tools`, dont `QueryBudget` les
+  compte.
+
+### Corrigé
+
+- Le corps du courriel qui porte le lien de rattachement est traduit : il affichait les clés de traduction
+  `storefront.claim.email.body` et `storefront.claim.email.ignore` à la place du texte, dans toutes les langues.
+
+### Sécurité
+
+- Exige `twig/twig` 3.32.1 : la version de sécurité de Twig du 2026-12-21 corrige les avis sur les versions antérieures,
+  qui ne sont plus acceptées. Les avis corrigés : `CVE-2026-156287` (élevé), `CVE-2026-156288`, `CVE-2026-156285` et
+  `CVE-2026-156286`.
 
 ## 0.1.0-alpha - 2026-12-18
 
@@ -60,4 +82,3 @@ Les mises à jour devraient suivre les principes de [Keep a CHANGELOG](https://k
 - Exige `phil/ddd` 0.1 et `phil/ddd-bundle` 0.5 : les erreurs, identifiants et événements du domaine du bundle
   viennent de `Phil\Ddd\…` (`DomainError`, `InvalidValue`…) au lieu de `Phil\DddBundle\Domain\…`, sans alias. Une
   application qui les attrape sous leurs anciens noms change ses `use`.
-
