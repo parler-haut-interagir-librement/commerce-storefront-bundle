@@ -9,7 +9,10 @@ use Override;
 use Phil\AccessLinks\AccessLinks;
 use Phil\AccessLinks\Exception\AccessLinksException;
 use Phil\AccessLinks\InvitationAccess;
+use Phil\AccessLinks\IssuedLink;
+use Phil\CommerceStorefrontBundle\Application\ClaimLink;
 use Phil\CommerceStorefrontBundle\Application\Contract\ClaimLinks;
+use Psr\Clock\ClockInterface;
 use SensitiveParameter;
 
 /**
@@ -25,14 +28,31 @@ final readonly class AccessLinksClaimLinks implements ClaimLinks
 
     public function __construct(
         private AccessLinks $links,
+        private ClockInterface $clock,
     ) {
     }
 
     #[Override]
-    public function issue(string $orderNumber, DateTimeImmutable $expiresAt): ?string
+    public function issue(string $orderNumber, DateTimeImmutable $expiresAt): ?ClaimLink
     {
         try {
-            return $this->links->invite(self::CAMPAIGN, $orderNumber, $expiresAt)->url->toString();
+            return $this->claimLink($this->links->invite(self::CAMPAIGN, $orderNumber, $expiresAt));
+        } catch (AccessLinksException) {
+            return null;
+        }
+    }
+
+    #[Override]
+    public function reissue(string $id): ?ClaimLink
+    {
+        try {
+            $invitation = $this->links->invitation($id);
+
+            if (self::CAMPAIGN !== $invitation->campaign || $invitation->hasResponded() || !$invitation->isEditableAt($this->clock->now())) {
+                return null;
+            }
+
+            return $this->claimLink($this->links->reissue($id));
         } catch (AccessLinksException) {
             return null;
         }
@@ -49,7 +69,7 @@ final readonly class AccessLinksClaimLinks implements ClaimLinks
     {
         $access = $this->open($token);
 
-        if (!$access instanceof InvitationAccess) {
+        if (!$access instanceof InvitationAccess || $access->invitation->hasResponded()) {
             return null;
         }
 
@@ -62,13 +82,18 @@ final readonly class AccessLinksClaimLinks implements ClaimLinks
         return $access->invitation->recipient;
     }
 
+    private function claimLink(IssuedLink $issued): ClaimLink
+    {
+        return new ClaimLink($issued->invitation->id, $issued->url->toString());
+    }
+
     /**
-     * What the link opens while it is unused and still in its campaign.
+     * What the link opens in the storefront's campaign until it expires, used or not.
      */
     private function open(string $token): ?InvitationAccess
     {
         $access = $this->links->open($token);
 
-        return $access instanceof InvitationAccess && self::CAMPAIGN === $access->invitation->campaign && $access->editable && !$access->invitation->hasResponded() ? $access : null;
+        return $access instanceof InvitationAccess && self::CAMPAIGN === $access->invitation->campaign && $access->editable ? $access : null;
     }
 }

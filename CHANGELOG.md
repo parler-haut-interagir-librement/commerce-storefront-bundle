@@ -6,6 +6,47 @@ All notable changes to `phil/commerce-storefront-bundle` will be documented in t
 
 Updates should follow the [Keep a CHANGELOG](https://keepachangelog.com/) principles.
 
+## 0.3.0-alpha - 2026-12-26
+
+The [upgrade notes](UPGRADE.md) give the steps.
+
+### Changed
+
+- **Break.** `CheckoutFlow::place()` takes the fingerprint of what the buyer reviewed before the customer, and the review
+  page posts it in `reviewed`: an application that overrides `checkout/review.html.twig` adds the field, without which
+  no order is placed. `CheckoutFlow::fingerprint()` gives it, and `needsDelivery()` tells whether a delivery is left to
+  choose.
+- **Break.** `ClaimLinks::issue()` returns a `ClaimLink`, the address and the identifier of the claim, and `reissue()`
+  gives another link of the same claim. `AccessLinksClaimLinks` takes a clock.
+- **Break.** The Live Component `PhilStorefrontCart` names a line by its reference: `remove` takes `line` instead of
+  `index`, and `quantities` is keyed by `lineKey()`. An application that overrides `components/Cart.html.twig` follows.
+- **Migration.** `phil_storefront_checkout` has two more columns, `claim_link` and `claim_sent_at`.
+
+- The development requirements accept `phil/access-links` 0.3, as well as 0.2.
+- Accepts `phil/commerce-bundle` 0.7, the minor version its main branch opens, as well as 0.6.
+- Requires `phil/commerce-catalog-bundle` 0.3.2-alpha, its latest security release, at least; earlier versions, which
+  accept a `phil/redirects-bundle` whose CSV export could run a cell as a formula, are no longer accepted.
+
+### Fixed
+
+- A delivery method chosen and no longer offered, because the cart, the address or the store changed, sends the buyer
+  back to the delivery step, which says so, even when no other method is left. The order was placed without its delivery
+  charge.
+- An order that changed since the review was shown — a line, a price, the address, the delivery, a promotion that
+  ended — is not placed: the review is shown again, with what the order is now. A review left open in a tab placed
+  items and a total the buyer had not seen.
+- The claim link of an order leaves with the retry of its message when the mail server refused it. The retry sent
+  nothing and counted as a success. The email may leave twice when a failure follows it: both links open, for one claim.
+- "Remove" and the quantities of the cart's Live Component go to the line they were shown for. When another tab changed
+  the cart, they went to the line that had taken its position; now nothing changes, and the page says that the cart did.
+
+- A claim link is used once the order has its customer. It was used first: a failure of the commit then left the order
+  without its customer, and no other link was ever sent. The same customer may confirm again until the link expires, and
+  a link lost to that failure opens again. An adapter of `ClaimLinks` returns the order from `orderOf()` until the link
+  expires, even once used.
+- The same submission of the checkout starts the payment that the first one stopped before, from 90 seconds after the
+  placement on. The buyer was sent to the confirmation, and had to ask to pay again.
+
 ## 0.2.0-alpha - 2026-12-22
 
 ### Changed

@@ -1,4 +1,4 @@
-<!-- phil-dev source-sha256=32916afcd9881afd9df5911b808a2c838628d743302e66168583d8614eccbbb9 -->
+<!-- phil-dev source-sha256=fa7d5b64703121d456945125c77628af878c23a89e9a6b1d471fc9109ab6c12a -->
 # Journal des modifications
 
 [English](CHANGELOG.md)
@@ -6,6 +6,50 @@
 Tous les changements notables de `phil/commerce-storefront-bundle` seront consignés dans ce fichier.
 
 Les mises à jour devraient suivre les principes de [Keep a CHANGELOG](https://keepachangelog.com/).
+
+## 0.3.0-alpha - 2026-12-26
+
+Les [notes de mise à niveau](UPGRADE.fr.md) donnent les étapes.
+
+### Modifié
+
+- **Rupture.** `CheckoutFlow::place()` prend l'empreinte de ce que l'acheteur a relu, avant le client, et la page de
+  révision l'envoie dans `reviewed` : une application qui remplace `checkout/review.html.twig` ajoute le champ, sans
+  lequel aucune commande n'est passée. `CheckoutFlow::fingerprint()` la donne, et `needsDelivery()` dit s'il reste une
+  livraison à choisir.
+- **Rupture.** `ClaimLinks::issue()` rend un `ClaimLink`, l'adresse et l'identifiant de la revendication, et `reissue()`
+  donne un autre lien de la même revendication. `AccessLinksClaimLinks` prend une horloge.
+- **Rupture.** Le Live Component `PhilStorefrontCart` nomme une ligne par sa référence : `remove` prend `line` au lieu
+  d'`index`, et `quantities` a pour clés `lineKey()`. Une application qui remplace `components/Cart.html.twig` suit.
+- **Migration.** `phil_storefront_checkout` a deux colonnes de plus, `claim_link` et `claim_sent_at`.
+
+- Les exigences de développement acceptent `phil/access-links` 0.3, ainsi que 0.2.
+- Accepte `phil/commerce-bundle` 0.7, la version mineure qu'ouvre sa branche principale, ainsi que 0.6.
+- Exige au moins `phil/commerce-catalog-bundle` 0.3.2-alpha, sa dernière version de sécurité ; les versions antérieures,
+  qui acceptent un `phil/redirects-bundle` dont l'export CSV pouvait exécuter une cellule comme une formule, ne sont
+  plus acceptées.
+
+### Corrigé
+
+- Un mode de livraison choisi qui n'est plus offert, parce que le panier, l'adresse ou la boutique a changé, renvoie
+  l'acheteur à l'étape de livraison, qui le dit, même quand il ne reste aucun autre mode. La commande était passée sans
+  ses frais de livraison.
+- Une commande qui a changé depuis l'affichage de la révision — une ligne, un prix, l'adresse, la livraison, une
+  promotion terminée — n'est pas passée : la révision est montrée de nouveau, avec la commande telle qu'elle est. Une
+  révision restée ouverte dans un onglet passait des articles et un total que l'acheteur n'avait pas vus.
+- Le lien de revendication d'une commande part avec la reprise de son message quand le serveur de courriel l'a refusé.
+  La reprise n'envoyait rien et comptait comme une réussite. Le courriel peut partir deux fois quand une panne le suit :
+  les deux liens s'ouvrent, pour une seule revendication.
+- « Retirer » et les quantités du Live Component du panier vont à la ligne pour laquelle ils étaient affichés. Quand un
+  autre onglet avait changé le panier, ils allaient à la ligne qui avait pris sa position ; maintenant rien ne change,
+  et la page dit que le panier a changé.
+
+- Un lien de revendication est utilisé une fois que la commande a son client. Il l'était avant : une panne à
+  l'enregistrement laissait alors la commande sans client, et aucun autre lien n'était jamais envoyé. Le même client peut
+  confirmer de nouveau jusqu'à l'expiration du lien, et un lien perdu par cette panne s'ouvre de nouveau. Un adaptateur
+  de `ClaimLinks` rend la commande par `orderOf()` jusqu'à l'expiration du lien, même une fois utilisé.
+- La même soumission du passage à la caisse lance le paiement avant lequel la première s'est arrêtée, à partir de 90
+  secondes après la passation. L'acheteur arrivait à la confirmation, et devait demander à payer de nouveau.
 
 ## 0.2.0-alpha - 2026-12-22
 

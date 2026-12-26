@@ -156,6 +156,14 @@ final class AccountTest extends StorefrontTestCase
         $this->client->request('GET', '/shop/account/orders/'.$number);
         self::assertResponseIsSuccessful();
 
+        $this->client->submit($page->filter('main form')->form());
+        self::assertResponseRedirects('/shop/account/orders/'.$number, 303, 'A second click leads to the order too.');
+        $this->signIn('linus');
+        $this->client->submit($page->filter('main form')->form());
+        self::assertResponseStatusCodeSame(404, 'The order is of another customer.');
+        $this->entityManager()->clear();
+        self::assertSame('customer-ada', $this->entityManager()->find(Checkout::class, $number)?->claimedBy());
+
         $this->client->request('GET', $link);
         self::assertResponseStatusCodeSame(404, 'The link is used.');
         $this->client->request('GET', '/shop/claim?token=nothing');
@@ -213,7 +221,7 @@ final class AccountTest extends StorefrontTestCase
         $this->addToCart('MAP');
         $this->giveDetails();
         $page = $this->client->request('GET', '/shop/checkout/review');
-        $this->client->request('POST', '/shop/checkout/place', ['_token' => $this->token($page), 'idempotency_key' => (string) $page->filter('input[name=idempotency_key]')->attr('value'), 'payment_method' => $paymentMethod]);
+        $this->client->request('POST', '/shop/checkout/place', $this->placement($page, $paymentMethod));
         self::assertResponseRedirects('/shop/checkout/complete', 303);
         $this->entityManager()->clear();
         $cart = $this->entityManager()->find(Cart::class, hash('sha256', (string) $this->client->getCookieJar()->get('phil_cart')?->getValue()));
