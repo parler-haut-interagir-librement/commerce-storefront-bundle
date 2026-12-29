@@ -17,11 +17,13 @@ use Phil\CommerceBundle\Domain\Repository\OrderRepository;
 use Phil\CommerceBundle\PhilCommerceBundle;
 use Phil\CommerceCatalogBundle\Application\Contract\ProductClassification;
 use Phil\CommerceCatalogBundle\Application\Contract\ProductListing;
-use Phil\CommerceCatalogBundle\Application\ProductAvailability;
+use Phil\CommerceCatalogBundle\Application\ProductAccess;
 use Phil\CommerceCatalogBundle\Application\ProductTexts;
 use Phil\CommerceCatalogBundle\Application\ProductVariants;
 use Phil\CommerceCatalogBundle\Domain\Repository\ProductRepository;
 use Phil\CommerceLogisticsBundle\Application\DeliveryOptions;
+use Phil\CommerceLogisticsBundle\Application\OrderReservations;
+use Phil\CommerceLogisticsBundle\PhilCommerceLogisticsBundle;
 use Phil\CommerceStorefrontBundle\Application\Carts;
 use Phil\CommerceStorefrontBundle\Application\CartSweeper;
 use Phil\CommerceStorefrontBundle\Application\Catalogue;
@@ -31,9 +33,11 @@ use Phil\CommerceStorefrontBundle\Application\Contract\ClaimLinkRequests;
 use Phil\CommerceStorefrontBundle\Application\Contract\ClaimLinks;
 use Phil\CommerceStorefrontBundle\Application\Contract\ClaimLinkSender;
 use Phil\CommerceStorefrontBundle\Application\Contract\CustomerAccounts;
+use Phil\CommerceStorefrontBundle\Application\Contract\CustomerGroups;
 use Phil\CommerceStorefrontBundle\Application\Contract\CustomerOrders;
 use Phil\CommerceStorefrontBundle\Application\Contract\DeliveryOptionSource;
 use Phil\CommerceStorefrontBundle\Application\Contract\OrderNumbers;
+use Phil\CommerceStorefrontBundle\Application\Contract\OrderStock;
 use Phil\CommerceStorefrontBundle\Application\Contract\TaxZones;
 use Phil\CommerceStorefrontBundle\Application\Contract\UnitOfWork;
 use Phil\CommerceStorefrontBundle\Application\CustomerOrderList;
@@ -43,6 +47,7 @@ use Phil\CommerceStorefrontBundle\Application\GuestDetailsRetention;
 use Phil\CommerceStorefrontBundle\Application\Handler\SendClaimLinkHandler;
 use Phil\CommerceStorefrontBundle\Application\ImmediateClaimLinkRequests;
 use Phil\CommerceStorefrontBundle\Application\Message\SendClaimLink;
+use Phil\CommerceStorefrontBundle\Application\NoCustomerGroups;
 use Phil\CommerceStorefrontBundle\Application\NoDeliveryOptions;
 use Phil\CommerceStorefrontBundle\Application\PaymentRetries;
 use Phil\CommerceStorefrontBundle\Application\ProductDetails;
@@ -54,6 +59,7 @@ use Phil\CommerceStorefrontBundle\Infrastructure\AccessLinks\AccessLinksClaimLin
 use Phil\CommerceStorefrontBundle\Infrastructure\Console\SweepCartsCommand;
 use Phil\CommerceStorefrontBundle\Infrastructure\DependencyInjection\CsrfProtectionPass;
 use Phil\CommerceStorefrontBundle\Infrastructure\DependencyInjection\StorefrontServices;
+use Phil\CommerceStorefrontBundle\Infrastructure\Doctrine\BinaryKeysListener;
 use Phil\CommerceStorefrontBundle\Infrastructure\Doctrine\DoctrineCartRepository;
 use Phil\CommerceStorefrontBundle\Infrastructure\Doctrine\DoctrineCheckoutRepository;
 use Phil\CommerceStorefrontBundle\Infrastructure\Doctrine\DoctrineCustomerOrders;
@@ -70,6 +76,7 @@ use Phil\CommerceStorefrontBundle\Infrastructure\Http\PrivatePages;
 use Phil\CommerceStorefrontBundle\Infrastructure\Http\StorefrontContext;
 use Phil\CommerceStorefrontBundle\Infrastructure\Http\StorefrontGuard;
 use Phil\CommerceStorefrontBundle\Infrastructure\Logistics\LogisticsDeliveryOptions;
+use Phil\CommerceStorefrontBundle\Infrastructure\Logistics\LogisticsOrderStock;
 use Phil\CommerceStorefrontBundle\Infrastructure\Mailer\MailerClaimLinkSender;
 use Phil\CommerceStorefrontBundle\Infrastructure\Messenger\MessengerClaimLinkRequests;
 use Phil\CommerceStorefrontBundle\Infrastructure\Security\OrderVoter;
@@ -121,15 +128,17 @@ final class ServicesWiringTest extends TestCase
             DoctrineCartRepository::class => [[$manager], false, []],
             DoctrineCheckoutRepository::class => [[$manager], false, []],
             DoctrineCustomerOrders::class => [[$manager], false, []],
+            BinaryKeysListener::class => [[], false, ['doctrine.event_listener' => [['event' => 'loadClassMetadata']]]],
             RandomOrderNumbers::class => [['W-'], false, []],
             ConfiguredTaxZones::class => [[[]], false, []],
             UserIdentifierAccounts::class => [[], false, []],
+            NoCustomerGroups::class => [[], false, []],
             NoDeliveryOptions::class => [[], false, []],
             DisplayPrices::class => [['tagged:'.PhilCommerceBundle::SELLABLE_RESOLVER_TAG, 'tagged:'.PhilCommerceBundle::UNIT_PRICE_RESOLVER_TAG], false, []],
             Catalogue::class => [['@'.ProductListing::class, '@?'.ProductClassification::class], false, []],
             ProductDetails::class => [[
                 '@'.ProductRepository::class,
-                '@'.ProductAvailability::class,
+                '@'.ProductAccess::class,
                 '@'.ProductVariants::class,
                 '@'.ProductTexts::class,
                 '@'.DisplayPrices::class,
@@ -141,6 +150,8 @@ final class ServicesWiringTest extends TestCase
                 '@'.Channels::class,
                 $modifier,
                 '@'.OrderNumbers::class,
+                '@'.ProductRepository::class,
+                '@'.ProductAccess::class,
                 $unit,
                 $clock,
                 99,
@@ -156,6 +167,7 @@ final class ServicesWiringTest extends TestCase
                 $clock,
                 [],
                 '@'.PaymentMethods::class,
+                '@?'.OrderStock::class,
             ], true, []],
             PaymentRetries::class => [['@'.PaymentLinks::class, '@'.Payments::class, '@'.CheckoutFlow::class, $unit, $clock], true, []],
             CustomerOrderList::class => [['@'.CustomerOrders::class, $orders, $checkouts], false, []],
@@ -164,7 +176,7 @@ final class ServicesWiringTest extends TestCase
             SweepCartsCommand::class => [['@'.CartSweeper::class, '@'.GuestDetailsRetention::class], false, ['console.command' => [[]]]],
             CartCookie::class => [['phil_cart', true, 30], false, []],
             StorefrontGuard::class => [['@'.CsrfProtectionPass::TOKEN_MANAGER], false, []],
-            StorefrontContext::class => [['@'.Channels::class, $accounts, '@?security.token_storage', null], false, []],
+            StorefrontContext::class => [['@'.Channels::class, $accounts, '@?security.token_storage', null, '@'.CustomerGroups::class], false, []],
             Pages::class => [['@twig', '@router', $guard, '@PhilCommerceStorefront/layout.html.twig'], false, []],
             PrivatePages::class => [[], false, ['kernel.event_listener' => [['event' => 'kernel.response', 'priority' => -1100]]]],
             CatalogueController::class => [['@'.Catalogue::class, '@'.ProductDetails::class, $context, $pages, [], 24], true, ['controller.service_arguments' => [[]]]],
@@ -200,6 +212,7 @@ final class ServicesWiringTest extends TestCase
             OrderNumbers::class => [RandomOrderNumbers::class, false],
             TaxZones::class => [ConfiguredTaxZones::class, false],
             CustomerAccounts::class => [UserIdentifierAccounts::class, false],
+            CustomerGroups::class => [NoCustomerGroups::class, false],
             DeliveryOptionSource::class => [NoDeliveryOptions::class, false],
         ];
 
@@ -228,7 +241,7 @@ final class ServicesWiringTest extends TestCase
 
         self::assertSame(['X-'], $this->arguments($container->getDefinition(RandomOrderNumbers::class)));
         self::assertSame([['CA' => 'CA']], $container->getDefinition(ConfiguredTaxZones::class)->getArguments());
-        self::assertSame(5, $container->getDefinition(Carts::class)->getArgument(7));
+        self::assertSame(5, $container->getDefinition(Carts::class)->getArgument(9));
         self::assertSame(['card', 'interac'], $container->getDefinition(CheckoutFlow::class)->getArgument(8));
         self::assertSame(10, $container->getDefinition(CartSweeper::class)->getArgument(4));
         self::assertSame(20, $container->getDefinition(GuestDetailsRetention::class)->getArgument(3));
@@ -259,6 +272,21 @@ final class ServicesWiringTest extends TestCase
         self::assertSame(LogisticsDeliveryOptions::class, (string) $container->getAlias(DeliveryOptionSource::class));
         self::assertSame(['@'.DeliveryOptions::class], $this->arguments($container->getDefinition(LogisticsDeliveryOptions::class)));
         self::assertFalse($container->getDefinition(LogisticsDeliveryOptions::class)->isPublic());
+    }
+
+    public function testTheStockOfTheShopIsReservedOnceTheKernelHasTheLogistics(): void
+    {
+        $container = new ContainerBuilder();
+        $container->setParameter('kernel.bundles', ['PhilCommerceLogisticsBundle' => PhilCommerceLogisticsBundle::class]);
+        $this->extension()->load([], $container);
+
+        self::assertSame(LogisticsOrderStock::class, (string) $container->getAlias(OrderStock::class));
+        self::assertSame(['@'.OrderReservations::class], $this->arguments($container->getDefinition(LogisticsOrderStock::class)));
+
+        $alone = new ContainerBuilder();
+        $alone->setParameter('kernel.bundles', []);
+        $this->extension()->load([], $alone);
+        self::assertFalse($alone->has(OrderStock::class));
     }
 
     public function testTheLogisticsGiveWayToTheServiceTheApplicationNames(): void
@@ -424,7 +452,7 @@ final class ServicesWiringTest extends TestCase
         $container = $this->load($this->configuration($base, $key, $value));
         $read = match ($key) {
             'page_size' => $container->getDefinition(CatalogueController::class)->getArgument(5),
-            'max_quantity' => $container->getDefinition(Carts::class)->getArgument(7),
+            'max_quantity' => $container->getDefinition(Carts::class)->getArgument(9),
             'cart_idle_days' => $container->getDefinition(CartSweeper::class)->getArgument(4),
             'guest_retention_days' => $container->getDefinition(GuestDetailsRetention::class)->getArgument(3),
             default => $container->getDefinition(GuestClaims::class)->getArgument(6),

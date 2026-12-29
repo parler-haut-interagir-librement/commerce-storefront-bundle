@@ -6,6 +6,64 @@ All notable changes to `phil/commerce-storefront-bundle` will be documented in t
 
 Updates should follow the [Keep a CHANGELOG](https://keepachangelog.com/) principles.
 
+## 0.4.0-alpha - 2026-12-29
+
+The [upgrade notes](UPGRADE.md) give the steps.
+
+### Security
+
+- The page of a product whose sale is reserved opens to its audience only: it opened for everyone, with its price and its
+  schema.org data. The others get the answer of a product that does not exist, on the page and from `POST /cart/add`,
+  which took the product and showed its name and price in the cart. A family's page no longer shows its reserved
+  variants, nor their values among `ProductView::$choices`. The page of a reserved product is sent with
+  `Cache-Control: private, no-store`. A sale reserved to a group needs the new port `CustomerGroups`: see the upgrade
+  notes.
+- **Migration.** On MySQL and MariaDB, the checkout and the cart of the order `A-1` are no longer found for `a-1`, and
+  the order `a-1` has its own checkout: `BinaryKeysListener` gives `order_number` the `utf8mb4_bin` collation in both
+  tables.
+- **Migration.** On MySQL and MariaDB, the orders on the account page of `ann` are no longer mixed with those of
+  `Ann`, nor with those a customer named `ánn` claimed: `claimed_by` takes the `utf8mb4_bin` collation in the same
+  migration, as the customers of `phil/commerce-bundle` 0.8 do, and `DoctrineCustomerOrders` compares the lengths too,
+  which tell apart two identifiers that differ by a trailing space.
+- Requires `phil/commerce-bundle` 0.8, and no longer accepts the versions before it, where MySQL and MariaDB took two
+  orders whose numbers differ by case for one. The orders of a customer are joined to their checkouts by the order
+  number: run both migrations together.
+- Refuses `phil/commerce-logistics-bundle` before 0.7: on MySQL and MariaDB, the reservations and shipments of the
+  order `A-1` were taken for those of `a-1`. Run its migration on MySQL and MariaDB.
+- Requires `phil/commerce-catalog-bundle` 0.4, and no longer accepts the versions before it, which sold the variants of
+  a reserved sub-family to everyone and where, on MySQL and MariaDB, the community copy of `Ann` was taken for one of
+  `ann`. Run its migration on MySQL and MariaDB.
+
+### Added
+
+- The port `Application\Contract\CustomerGroups` gives the groups of who looks at the shop, for the sales reserved to a
+  group; `NoCustomerGroups`, the default, gives none. `StorefrontContext::shopper()` gives the shopper.
+- The contract `OrderStock`, which `LogisticsOrderStock` implements for `phil/commerce-logistics-bundle`; a service of
+  this name in the application replaces it.
+
+### Changed
+
+- **Break.** `ProductDetails` takes `ProductAccess` in place of `ProductAvailability`, and `Carts` takes the
+  `ProductRepository` and `ProductAccess` after `OrderNumbers`. `ProductDetails::of()` and `Carts::add()` take the
+  shopper last, a guest when it is left out. An application that builds neither changes nothing.
+- Requires `doctrine/dbal` 4.6 by its name, which came with the ORM until now.
+- The orders of an account are found by queries that each use an index, with the one `phil/commerce-bundle` 0.8 adds,
+  instead of one that read the whole table.
+- Accepts `phil/ddd-bundle` 0.6, the minor version its main branch opens, as well as 0.5.
+- **Break.** `UnitOfWork` gains `transactional()`: an application with its own implementation adds it.
+
+### Fixed
+
+- The schema.org data of a product that cannot be ordered says `OutOfStock`, as the merchant feed does: it said
+  `InStock`.
+- A signed-in customer whom an audience names can place their order: the review ran before the order had its customer,
+  and always refused the reserved line.
+- A store that also has `phil/commerce-logistics-bundle` no longer sells more than its shelves hold: an order placed
+  reserves its units in the transaction that stores it, without a setting. Buyers who place an order for the same
+  product at the same moment wait for each other, and the one left without stock goes back to the review page, where the
+  line says so. Backorders and products without tracked stock are sold as before, and so is everything in a store
+  without the logistics module.
+
 ## 0.3.0-alpha - 2026-12-26
 
 The [upgrade notes](UPGRADE.md) give the steps.

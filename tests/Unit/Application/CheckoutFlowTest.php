@@ -7,6 +7,7 @@ namespace Phil\CommerceStorefrontBundle\Tests\Unit\Application;
 use DateInterval;
 use DateTimeImmutable;
 use Override;
+use Phil\CommerceBundle\Application\Contract\SellableStock;
 use Phil\CommerceBundle\Application\OrderModifier;
 use Phil\CommerceBundle\Application\PaymentMethods;
 use Phil\CommerceBundle\Application\Payments;
@@ -25,6 +26,7 @@ use Phil\CommerceStorefrontBundle\Application\ActiveCart;
 use Phil\CommerceStorefrontBundle\Application\CheckoutFlow;
 use Phil\CommerceStorefrontBundle\Application\Contract\CustomerAccounts;
 use Phil\CommerceStorefrontBundle\Application\Contract\DeliveryOptionSource;
+use Phil\CommerceStorefrontBundle\Application\Contract\OrderStock;
 use Phil\CommerceStorefrontBundle\Application\Contract\TaxZones;
 use Phil\CommerceStorefrontBundle\Application\NoDeliveryOptions;
 use Phil\CommerceStorefrontBundle\Application\Placement;
@@ -38,6 +40,7 @@ use Phil\CommerceStorefrontBundle\Domain\ValueObject\EmailAddress;
 use Phil\CommerceStorefrontBundle\Domain\ValueObject\ShippingAddress;
 use Phil\CommerceStorefrontBundle\Tests\Unit\Fixture\InMemoryCommerce;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -286,6 +289,30 @@ final class CheckoutFlowTest extends TestCase
         }
     }
 
+    public function testTheStockIsLockedBeforeThePlacementAndReservedAfterIt(): void
+    {
+        $stock = new class implements OrderStock {
+            /** @var list<array{string, OrderState, DateTimeImmutable|null}> */
+            public array $calls = [];
+
+            #[Override]
+            public function lock(Order $order): void
+            {
+                $this->calls[] = ['lock', $order->state(), null];
+            }
+
+            #[Override]
+            public function reserve(Order $order, DateTimeImmutable $at): void
+            {
+                $this->calls[] = ['reserve', $order->state(), $at];
+            }
+        };
+        $active = $this->described();
+        $this->flow(stock: $stock)->place($active, self::KEY, 'offline', $this->reviewed($active));
+
+        self::assertEquals([['lock', OrderState::Cart, null], ['reserve', OrderState::Placed, $this->commerce->now()]], $stock->calls);
+    }
+
     public function testADeliveryIsNeededWhileTheOneChosenIsNotOffered(): void
     {
         $post = DeliveryOption::of('post', 'Post', InMemoryCommerce::cad(900));
@@ -358,11 +385,29 @@ final class CheckoutFlowTest extends TestCase
     }
 
     /**
-     * The customer the order takes at its placement may change what the processors find.
+     * A sale reserved to named customers is refused to an order that names nobody.
      */
-    public function testAnIssueFoundOnceTheOrderHasItsCustomerIsCommittedToo(): void
+    public function testTheReviewKnowsTheCustomer(): void
     {
         $active = $this->described();
+        $sellables = self::createStub(SellableStock::class);
+        $sellables->method('covers')->willReturnCallback(static fn (SellableReference $reference, int $quantity, Order $order): bool => 'ada' === $order->customer());
+        $reserved = new OrderModifier([$this->commerce], [], [], stocks: [$sellables]);
+
+        $this->flow(modifier: $reserved)->place($active, self::KEY, 'redirect', $this->reviewed($active), 'ada');
+
+        self::assertSame(OrderState::Placed, $active->order->state());
+    }
+
+    /**
+     * The customer the order takes at its placement, signed in or registered then, may change what the processors find.
+     */
+    #[TestWith(['ada'])]
+    #[TestWith([null])]
+    public function testAnIssueFoundOnceTheOrderHasItsCustomerIsCommittedToo(?string $customer): void
+    {
+        $this->registers = true;
+        $active = $this->described(wantsAccount: null === $customer);
         $commits = $this->commerce->commits;
         $withdrawn = new OrderModifier([$this->commerce], [], [new class implements OrderProcessor {
             #[Override]
@@ -375,7 +420,7 @@ final class CheckoutFlowTest extends TestCase
         }]);
 
         try {
-            $this->flow(modifier: $withdrawn)->place($active, self::KEY, 'redirect', $this->reviewed($active), 'ada');
+            $this->flow(modifier: $withdrawn)->place($active, self::KEY, 'redirect', $this->reviewed($active), $customer);
             self::fail('A cart with an issue should not be placed.');
         } catch (OrderLocked) {
             self::assertSame(OrderState::Cart, $active->order->state());
@@ -413,7 +458,7 @@ final class CheckoutFlowTest extends TestCase
     /**
      * @param list<string> $methods
      */
-    private function flow(array $methods = ['redirect', 'inline', 'offline', 'refused', 'down'], ?PaymentMethods $accepted = null, ?OrderModifier $modifier = null, ?DeliveryOptionSource $delivery = null): CheckoutFlow
+    private function flow(array $methods = ['redirect', 'inline', 'offline', 'refused', 'down'], ?PaymentMethods $accepted = null, ?OrderModifier $modifier = null, ?DeliveryOptionSource $delivery = null, ?OrderStock $stock = null): CheckoutFlow
     {
         $test = $this;
 
@@ -491,6 +536,7 @@ final class CheckoutFlowTest extends TestCase
             $this->commerce,
             $methods,
             $accepted,
+            $stock,
         );
     }
 

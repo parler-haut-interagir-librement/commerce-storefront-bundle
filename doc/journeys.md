@@ -30,8 +30,14 @@ channel's price books among them, as the cart will price it — unless the chann
 to the cart while it can be ordered. A family offers its variants still sold in a list. A withdrawn or hidden product
 answers 404; one left to its direct link has its page.
 
+A product whose sale is reserved answers 404, as one that does not exist, to a shopper its audience does not admit:
+the customer of `CustomerAccounts` in the groups of `CustomerGroups`. When its audience is announced, its page has the
+price without the form. A family leaves out the variants reserved to others. Such a page varies by shopper: it is sent
+with `Cache-Control: private, no-store`. See
+[Reserved sales](https://github.com/parler-haut-interagir-librement/commerce-catalog-bundle/blob/main/doc/reserved-sales.md).
+
 The page carries the product's schema.org `Product` in a `<script type="application/ld+json">`, with no token and no
-offer when the price is hidden or the product is a family.
+offer when the price is hidden or the product is a family. A product the channel does not let order is `OutOfStock`.
 
 ## Cart — `GET /cart`, `POST /cart/add`, `POST /cart/update`
 
@@ -46,8 +52,8 @@ once its order is placed, the next product opens a new one.
   the component takes over when JavaScript runs. Each action names its line, never its position: when the cart changed
   in another tab and a line shown is gone, nothing is changed and the page says so.
 
-A line holds 1 to `max_quantity` units. A product the channel does not let order, an unknown SKU or a quantity out of
-bounds answers 422 with a page that says so.
+A line holds 1 to `max_quantity` units. A product the channel does not let order or reserved to others, an unknown SKU or
+a quantity out of bounds answers 422 with a page that says so.
 
 ## Checkout — `/checkout`, `/checkout/delivery`, `/checkout/review`, `POST /checkout/place`
 
@@ -73,6 +79,11 @@ bounds answers 422 with a page that says so.
    refused. When the first submission stopped before it recorded any payment, the same key starts that payment, by the
    method the order was placed with, from 90 seconds after the placement on: earlier, the first submission may still be
    waiting for the processor, and the buyer lands on the confirmation, which offers to pay.
+
+   With `phil/commerce-logistics-bundle`, the placement reserves the units of the order in the same transaction. Buyers
+   of one product who place their orders at the same moment are served one after the other, and a line the shelves no
+   longer cover becomes an issue of the review. The units come back when the order is cancelled or expires unpaid:
+   the application calls the core's `OrderExpiry::sweep()` on a schedule.
 
    - A gateway that gives a redirect sends the buyer to the processor's https page.
    - One that gives a client secret renders `checkout/pay.html.twig`, which an application whose processor runs a
