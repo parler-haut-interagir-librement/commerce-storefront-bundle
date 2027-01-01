@@ -6,6 +6,30 @@ All notable changes to `phil/commerce-storefront-bundle` will be documented in t
 
 Updates should follow the [Keep a CHANGELOG](https://keepachangelog.com/) principles.
 
+## 0.5.0-alpha - 2027-01-01
+
+### Added
+
+- The review of a cart that holds more units of a sellable than an order may says so, and links to the cart.
+- A product or a variant sold from a minimum quantity says it on its page, with the price of that quantity; the form
+  starts at it, and the schema gives it as `eligibleQuantity`.
+- A quantity a rule refuses, when a product is added or the cart changed, is explained in the rule's words, with the
+  minimum; the cart's component keeps the quantities typed.
+
+### Changed
+
+- Requires `phil/commerce-bundle` 0.9, which finds that issue and gives the smallest quantity of a sellable.
+- Refuses `phil/commerce-wholesale-bundle` before 0.3.1, whose quantity rules made a product page fail.
+- Accepts `phil/ddd-bundle` 0.7, the minor version its main branch opens, as well as 0.5 and 0.6.
+
+### Fixed
+
+- The page of a product whose quantity rule refuses one unit, or of its family, answered with an error 500: the price
+  asked for is that of the smallest quantity allowed.
+- The customer who claims a guest's order is counted in characters, as the column counts it: 200 accented letters were
+  refused.
+- The error of the details page says how long a field of the address may be.
+
 ## 0.4.0-alpha - 2026-12-29
 
 The [upgrade notes](UPGRADE.md) give the steps.

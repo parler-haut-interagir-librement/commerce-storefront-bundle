@@ -27,10 +27,10 @@
         "ext-sodium": "*",
         "doctrine/dbal": "^4.6",
         "doctrine/orm": "^3.8",
-        "phil/commerce-bundle": "^0.8@dev",
+        "phil/commerce-bundle": "^0.9@dev",
         "phil/commerce-catalog-bundle": "^0.4@dev",
         "phil/ddd": "^0.1@dev",
-        "phil/ddd-bundle": "^0.5@dev || ^0.6@dev",
+        "phil/ddd-bundle": "^0.5@dev || ^0.6@dev || ^0.7@dev",
         "phil/money": "^0.2@dev",
         "psr/clock": "^1.0",
         "symfony/config": "^8.2",
@@ -52,6 +52,7 @@
         "doctrine/persistence": "^4.2",
         "phil/access-links": "^0.2@dev || ^0.3@dev",
         "phil/commerce-logistics-bundle": "^0.7@dev",
+        "phil/commerce-wholesale-bundle": "^0.3.1@dev",
         "phil/dev-tools": "^0.9@alpha",
         "phil/url": "^0.2@dev || ^0.3@dev",
         "php-webdriver/webdriver": "^1.16",
@@ -76,7 +77,8 @@
         "twig/extra-bundle": "^3.31"
     },
     "conflict": {
-        "phil/commerce-logistics-bundle": "<0.7"
+        "phil/commerce-logistics-bundle": "<0.7",
+        "phil/commerce-wholesale-bundle": "<0.3.1"
     },
     "suggest": {
         "phil/access-links": "For the one-time links that attach a guest's order to an account afterwards",
@@ -107,7 +109,7 @@
     },
     "extra": {
         "branch-alias": {
-            "dev-main": "0.4.x-dev"
+            "dev-main": "0.5.x-dev"
         }
     }
 }

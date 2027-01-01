@@ -1,4 +1,4 @@
-<!-- phil-dev source-sha256=ac087c4c8cf9bb84b84a6fd22e66a40df2408478484c8bfe9a8a0349a5032178 -->
+<!-- phil-dev source-sha256=ae017c6271a5effc5f640db1a1477e9816f0fa6ea71a7578f76ac20797076ea0 -->
 # Journal des modifications
 
 [English](CHANGELOG.md)
@@ -6,6 +6,31 @@
 Tous les changements notables de `phil/commerce-storefront-bundle` seront consignés dans ce fichier.
 
 Les mises à jour devraient suivre les principes de [Keep a CHANGELOG](https://keepachangelog.com/).
+
+## 0.5.0-alpha - 2027-01-01
+
+### Ajouté
+
+- La revue d'un panier qui contient plus d'unités d'un article qu'une commande ne le permet le dit, et mène au panier.
+- Un produit ou une variante vendu à partir d'une quantité minimale le dit sur sa page, avec le prix de cette quantité ;
+  le formulaire commence à elle, et le schéma la donne dans `eligibleQuantity`.
+- Une quantité qu'une règle refuse, à l'ajout d'un produit ou au changement du panier, est expliquée par les mots de la
+  règle, avec le minimum ; le composant du panier garde les quantités saisies.
+
+### Modifié
+
+- Exige `phil/commerce-bundle` 0.9, qui trouve ce problème et donne la plus petite quantité d'un article.
+- Refuse `phil/commerce-wholesale-bundle` avant la 0.3.1, dont les règles de quantité faisaient échouer une page de
+  produit.
+- Accepte `phil/ddd-bundle` 0.7, la version mineure qu'ouvre sa branche principale, ainsi que 0.5 et 0.6.
+
+### Corrigé
+
+- La page d'un produit dont la règle de quantité refuse une seule unité, ou celle de sa famille, répondait par une
+  erreur 500 : le prix demandé est celui de la plus petite quantité permise.
+- Le client qui réclame la commande d'un invité est compté en caractères, comme la colonne le compte : 200 lettres
+  accentuées étaient refusées.
+- L'erreur de la page des coordonnées dit la longueur permise d'un champ de l'adresse.
 
 ## 0.4.0-alpha - 2026-12-29
 
